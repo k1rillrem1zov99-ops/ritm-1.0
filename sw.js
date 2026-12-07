@@ -8,10 +8,10 @@ const APP_FILES = [
   './styles.css?v=18',
   './app.js?v=18',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './fonts/manrope-variable.ttf',
-  './fonts/lora-variable.ttf'
+  './icon-192.png',
+  './icon-512.png',
+  './manrope-variable.ttf',
+  './lora-variable.ttf'
 ];
 
 self.addEventListener('install', event => {
@@ -95,8 +95,8 @@ self.addEventListener('push', event => {
     await Promise.all(items.map(item => self.registration.showNotification(item.title, {
       body: item.body,
       tag: item.tag,
-      icon: 'icons/icon-192.png',
-      badge: 'icons/icon-192.png',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
       data: { url: './#today' }
     })));
   })());
