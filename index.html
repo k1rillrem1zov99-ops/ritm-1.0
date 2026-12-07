@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183d35">
+  <meta name="description" content="Ритм — личный ассистент для планирования дня, бизнеса и личных целей.">
+  <title>Ритм — личный ассистент</title>
+  <script>
+    // Применяем сохранённую тему до загрузки CSS, чтобы избежать светлой вспышки.
+    (() => {
+      let theme = 'light';
+      try {
+        const saved = JSON.parse(localStorage.getItem('ritm-assistant-state-v1') || 'null');
+        if (saved && saved.ui && saved.ui.theme === 'dark') theme = 'dark';
+      } catch (_) { /* При недоступном хранилище используем светлую тему. */ }
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ритм">
+  <link rel="stylesheet" href="styles.css?v=18">
+  <script src="app.js?v=18" defer></script>
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-logo" viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
+    <symbol id="icon-rk" viewBox="0 0 160 100"><path d="M20 82V18h30c18 0 28 8 28 20S68 58 50 58H20M50 58l30 24M96 82V18M140 18L98 60M116 39l29 43" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="icon-tasks" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l2.5 2.5L16 9"/></symbol>
+    <symbol id="icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></symbol>
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 15a3 3 0 01-3 3H9l-5 3v-6a3 3 0 01-1-2V7a3 3 0 013-3h11a3 3 0 013 3v8z"/><path d="M8 9h8M8 13h5"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6v.2h-4V21a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 00.3-1.9A1.7 1.7 0 003 14H2.8v-4H3a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 001.9.3A1.7 1.7 0 0010 3v-.2h4V3a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.6 1h.2v4H21a1.7 1.7 0 00-1.6 1z"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zM10 21h4"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 019.8 3.5 8.5 8.5 0 1020.5 14.2z"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1116 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.4 6M20 4v6h-6"/></symbol>
+    <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 21h16"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4zM14 6l4 4"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <button class="brand" type="button" data-nav="today" aria-label="Ритм — на главную">
+        <span class="brand-mark"><svg class="monogram" viewBox="0 0 160 100" aria-hidden="true"><use href="#icon-rk"></use></svg></span>
+        <span><strong>Ритм</strong><small>пространство вашего дня</small></span>
+      </button>
+
+      <nav class="side-nav" aria-label="Основные разделы">
+        <button class="nav-item active" type="button" data-nav="today"><svg><use href="#icon-home"></use></svg><span>Сегодня</span></button>
+        <button class="nav-item" type="button" data-nav="calendar"><svg><use href="#icon-calendar"></use></svg><span>Календарь</span></button>
+        <button class="nav-item" type="button" data-nav="tasks"><svg><use href="#icon-tasks"></use></svg><span>Задачи</span><span class="nav-count" id="side-tasks-count"></span></button>
+        <button class="nav-item" type="button" data-nav="goals"><svg><use href="#icon-target"></use></svg><span>Цели и привычки</span></button>
+        <button class="nav-item" type="button" data-nav="business"><svg><use href="#icon-briefcase"></use></svg><span>Бизнес</span></button>
+        <button class="nav-item" type="button" data-nav="assistant"><svg><use href="#icon-chat"></use></svg><span>Ассистент</span><span class="demo-tag">AI</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="local-note"><span class="status-dot"></span><span>Данные только<br>на этом устройстве</span></div>
+        <button class="nav-item settings-link" type="button" data-action="open-settings"><svg><use href="#icon-settings"></use></svg><span>Настройки</span></button>
+        <div class="profile-mini"><span class="avatar" id="sidebar-avatar">Р</span><span><strong id="sidebar-name">Ваш профиль</strong><small>Личное пространство</small></span></div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="mobile-topbar">
+        <button class="brand compact" type="button" data-nav="today" aria-label="Ритм — на главную">
+          <span class="brand-mark"><svg class="monogram" viewBox="0 0 160 100" aria-hidden="true"><use href="#icon-rk"></use></svg></span><strong>Ритм</strong>
+        </button>
+        <div class="mobile-actions">
+          <button class="icon-button theme-toggle" type="button" data-action="toggle-theme" aria-label="Включить тёмную тему" title="Переключить тему"><svg><use data-theme-icon href="#icon-moon"></use></svg></button>
+          <button class="icon-button" type="button" data-action="open-notifications" aria-label="Уведомления"><svg><use href="#icon-bell"></use></svg><span class="notification-dot" id="mobile-notification-dot" hidden></span></button>
+          <button class="icon-button" type="button" data-action="open-settings" aria-label="Настройки"><svg><use href="#icon-settings"></use></svg></button>
+        </div>
+      </header>
+
+      <header class="page-header">
+        <div>
+          <p class="eyebrow" id="page-eyebrow">МОЙ ДЕНЬ</p>
+          <h1 id="page-title">Сегодня</h1>
+          <p class="page-subtitle" id="page-subtitle"></p>
+        </div>
+        <div class="header-actions">
+          <button class="icon-button theme-toggle" type="button" data-action="toggle-theme" aria-label="Включить тёмную тему" title="Переключить тему"><svg><use data-theme-icon href="#icon-moon"></use></svg></button>
+          <button class="icon-button notification-button" type="button" data-action="open-notifications" aria-label="Открыть сводку и уведомления"><svg><use href="#icon-bell"></use></svg><span class="notification-count" id="notification-count" hidden></span></button>
+          <button class="button primary" type="button" data-action="open-quick-add"><svg><use href="#icon-plus"></use></svg><span>Добавить</span></button>
+        </div>
+      </header>
+
+      <div class="demo-banner" id="demo-banner">
+        <svg><use href="#icon-sparkles"></use></svg>
+        <p><strong>Данные хранятся на этом устройстве.</strong> Локальный AI и синхронизация включаются в настройках. Почта и внешние календари пока не подключены.</p>
+        <button type="button" data-action="dismiss-banner" aria-label="Скрыть пояснение"><svg><use href="#icon-close"></use></svg></button>
+      </div>
+
+      <main id="main-content">
+        <section class="view" id="view-today" aria-labelledby="page-title">
+          <div class="today-hero">
+            <div class="hero-copy">
+              <span class="hero-label"><svg><use href="#icon-sparkles"></use></svg>ДЕНЬ В ВАШЕМ РИТМЕ</span>
+              <h2 id="today-greeting">Добрый день!</h2>
+              <p id="today-focus-text">Начните с одного важного дела — остальное я помогу разложить по порядку.</p>
+              <button class="text-button light" type="button" data-action="ask-day-plan">Составить план дня<svg><use href="#icon-arrow"></use></svg></button>
+            </div>
+            <div class="day-progress" id="day-progress" aria-label="Прогресс дня">
+              <div class="progress-ring"><span id="day-progress-value">0%</span></div>
+              <span>прогресс дня</span>
+            </div>
+          </div>
+
+          <div class="metrics" id="today-metrics"></div>
+
+          <div class="dashboard-grid">
+            <section class="card schedule-card">
+              <div class="card-heading"><div><span class="section-kicker">РАСПИСАНИЕ</span><h2>Мои встречи</h2></div><button class="text-button" type="button" data-nav="calendar">Календарь<svg><use href="#icon-arrow"></use></svg></button></div>
+              <div class="timeline" id="today-events"></div>
+            </section>
+
+            <section class="card priorities-card">
+              <div class="card-heading"><div><span class="section-kicker">ГЛАВНОЕ</span><h2>Задачи на сегодня</h2></div><button class="small-icon-button" type="button" data-action="add-task" aria-label="Добавить задачу"><svg><use href="#icon-plus"></use></svg></button></div>
+              <div class="task-list compact-list" id="today-tasks"></div>
+            </section>
+
+            <section class="card assistant-card">
+              <div class="assistant-orb"><svg><use href="#icon-logo"></use></svg></div>
+              <span class="section-kicker">КОРОТКАЯ СВОДКА</span>
+              <h2>Ваш день — одним взглядом</h2>
+              <p id="today-briefing"></p>
+              <button class="button secondary full-width" type="button" data-action="open-notifications">Открыть сводку<svg><use href="#icon-arrow"></use></svg></button>
+            </section>
+
+            <section class="card habits-mini-card">
+              <div class="card-heading"><div><span class="section-kicker">ЛИЧНЫЙ РОСТ</span><h2>Привычки на сегодня</h2></div><button class="text-button" type="button" data-nav="goals">Все цели<svg><use href="#icon-arrow"></use></svg></button></div>
+              <div class="habit-mini-list" id="today-habits"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-calendar" hidden aria-label="Календарь">
+          <div class="calendar-layout">
+            <section class="card calendar-card">
+              <div class="calendar-toolbar">
+                <div><span class="section-kicker">ПЛАН НА МЕСЯЦ</span><h2 id="calendar-month-title"></h2></div>
+                <div class="calendar-controls"><button class="button ghost small" id="calendar-today" type="button">Сегодня</button><button class="small-icon-button" id="calendar-prev" type="button" aria-label="Предыдущий месяц"><svg><use href="#icon-chevron-left"></use></svg></button><button class="small-icon-button" id="calendar-next" type="button" aria-label="Следующий месяц"><svg><use href="#icon-chevron-right"></use></svg></button></div>
+              </div>
+              <div class="calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+              <div class="calendar-grid" id="calendar-grid"></div>
+              <div class="calendar-legend"><span><i class="legend-dot business"></i>Бизнес</span><span><i class="legend-dot personal"></i>Личное</span></div>
+            </section>
+            <aside class="card agenda-card">
+              <div class="card-heading"><div><span class="section-kicker">ВЫБРАННЫЙ ДЕНЬ</span><h2 id="selected-date-title"></h2></div><button class="small-icon-button" type="button" data-action="add-event-selected" aria-label="Добавить событие"><svg><use href="#icon-plus"></use></svg></button></div>
+              <div id="selected-date-agenda" class="agenda-list"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view" id="view-tasks" hidden aria-label="Задачи">
+          <div class="metrics" id="task-metrics"></div>
+          <section class="card">
+            <div class="list-toolbar">
+              <div class="filters"><label><span class="sr-only">Период задач</span><select id="task-filter"><option value="all">Все задачи</option><option value="today">На сегодня</option><option value="upcoming">Предстоящие</option><option value="completed">Выполненные</option></select></label><label><span class="sr-only">Сфера задач</span><select id="task-category-filter"><option value="all">Все сферы</option><option value="business">Бизнес</option><option value="personal">Личное</option></select></label></div>
+              <button class="button primary" type="button" data-action="add-task"><svg><use href="#icon-plus"></use></svg>Новая задача</button>
+            </div>
+            <div class="task-list" id="all-tasks"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-goals" hidden aria-label="Цели и привычки">
+          <div class="metrics" id="goal-metrics"></div>
+          <div class="section-heading"><div><span class="section-kicker">БОЛЬШАЯ КАРТИНА</span><h2>Мои цели</h2></div><button class="button primary" type="button" data-action="add-goal"><svg><use href="#icon-plus"></use></svg>Новая цель</button></div>
+          <div class="goals-grid" id="goals-grid"></div>
+          <section class="card habits-card">
+            <div class="card-heading"><div><span class="section-kicker">МАЛЕНЬКИЕ ШАГИ</span><h2>Привычки на сегодня</h2><p>Отмечайте выполненное — серия дней посчитается автоматически.</p></div><button class="button secondary small" type="button" data-action="add-habit"><svg><use href="#icon-plus"></use></svg>Добавить</button></div>
+            <div class="habits-list" id="all-habits"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-business" hidden aria-label="Бизнес">
+          <div class="business-hero">
+            <div><span class="hero-label"><svg><use href="#icon-briefcase"></use></svg>РАБОЧИЙ ФОКУС</span><h2>Бизнес без лишней суеты</h2><p id="business-summary"></p></div>
+            <button class="button accent" type="button" data-prompt="Составь мой рабочий план на сегодня">Обсудить с ассистентом<svg><use href="#icon-arrow"></use></svg></button>
+          </div>
+          <div class="business-grid">
+            <section class="card"><div class="card-heading"><div><span class="section-kicker">ПРИОРИТЕТЫ</span><h2>Рабочие задачи</h2></div><button class="small-icon-button" type="button" data-action="add-business-task" aria-label="Добавить рабочую задачу"><svg><use href="#icon-plus"></use></svg></button></div><div class="task-list compact-list" id="business-tasks"></div></section>
+            <section class="card"><div class="card-heading"><div><span class="section-kicker">ВСТРЕЧИ</span><h2>Ближайшие события</h2></div><button class="small-icon-button" type="button" data-action="add-business-event" aria-label="Добавить рабочую встречу"><svg><use href="#icon-plus"></use></svg></button></div><div class="agenda-list" id="business-events"></div></section>
+          </div>
+          <section class="card templates-card"><div class="card-heading"><div><span class="section-kicker">БЫСТРАЯ ПОМОЩЬ</span><h2>Шаблоны для работы</h2><p>Выберите действие — демонстрационный ассистент предложит основу, которую можно развить.</p></div></div><div class="template-grid"><button type="button" data-prompt="Подготовь основу письма клиенту после встречи"><span>✉️</span><strong>Письмо клиенту</strong><small>После встречи</small></button><button type="button" data-prompt="Помоги подготовиться к ближайшей рабочей встрече"><span>📋</span><strong>Подготовка к встрече</strong><small>Повестка и вопросы</small></button><button type="button" data-prompt="Помоги определить приоритеты в бизнесе"><span>🎯</span><strong>Рабочие приоритеты</strong><small>Что сделать сначала</small></button></div></section>
+        </section>
+
+        <section class="view assistant-view" id="view-assistant" hidden aria-label="Ассистент">
+          <div class="chat-layout">
+            <section class="card chat-card">
+              <div class="chat-header"><div class="assistant-orb small"><svg><use href="#icon-logo"></use></svg></div><div><h2>Ассистент Ритма</h2><p><span class="status-dot"></span>Локально · данные на этом устройстве</p></div></div>
+              <div class="chat-messages" id="chat-messages" aria-live="polite"></div>
+              <div class="chat-suggestions" id="chat-suggestions"><button type="button" data-prompt="Составь мой план на сегодня">План на сегодня</button><button type="button" data-prompt="Что у меня важного сегодня?">Что важного?</button><button type="button" data-prompt="Как мои цели и привычки?">Мой прогресс</button></div>
+              <form class="chat-form" id="chat-form"><label class="sr-only" for="chat-input">Сообщение ассистенту</label><textarea id="chat-input" rows="1" maxlength="1000" placeholder="Например: помоги спланировать день…" required></textarea><button class="mic-button" id="chat-mic" type="button" aria-label="Голосовой ввод" aria-pressed="false" hidden><svg><use href="#icon-mic"></use></svg></button><button class="send-button" id="chat-send" type="submit" aria-label="Отправить сообщение"><svg><use href="#icon-arrow"></use></svg></button></form>
+              <p class="chat-note">Ответы создаются по заранее заданным правилам. Голосовой ввод и настоящая AI-модель — следующий этап.</p>
+            </section>
+            <aside class="assistant-side">
+              <section class="card"><span class="section-kicker">Я МОГУ ПОКАЗАТЬ</span><h3>Что умеет демо</h3><ul class="feature-list"><li><svg><use href="#icon-check"></use></svg>Собрать задачи и встречи дня</li><li><svg><use href="#icon-check"></use></svg>Показать прогресс целей</li><li><svg><use href="#icon-check"></use></svg>Дать основу рабочего письма</li><li><svg><use href="#icon-check"></use></svg>Подсказать следующий шаг</li></ul></section>
+              <section class="card privacy-card"><svg><use href="#icon-settings"></use></svg><h3>Приватность с самого начала</h3><p>Сейчас всё хранится только в вашем браузере. Подключение почты потребует отдельного разрешения.</p></section>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Разделы приложения">
+      <button class="active" type="button" data-nav="today"><svg><use href="#icon-home"></use></svg><span>Сегодня</span></button>
+      <button type="button" data-nav="calendar"><svg><use href="#icon-calendar"></use></svg><span>Календарь</span></button>
+      <button type="button" data-nav="tasks"><svg><use href="#icon-tasks"></use></svg><span>Задачи</span></button>
+      <button type="button" data-nav="goals"><svg><use href="#icon-target"></use></svg><span>Цели</span></button>
+      <button type="button" data-nav="business"><svg><use href="#icon-briefcase"></use></svg><span>Бизнес</span></button>
+      <button type="button" data-nav="assistant"><svg><use href="#icon-chat"></use></svg><span>Чат</span></button>
+    </nav>
+  </div>
+
+  <dialog id="quick-dialog" class="dialog small-dialog" aria-labelledby="quick-dialog-title">
+    <div class="dialog-header"><div><span class="section-kicker">БЫСТРОЕ ДЕЙСТВИЕ</span><h2 id="quick-dialog-title">Что добавить?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+    <div class="quick-options"><button type="button" data-action="add-task"><span class="quick-icon"><svg><use href="#icon-tasks"></use></svg></span><span><strong>Задачу</strong><small>Дело со сроком и приоритетом</small></span><svg><use href="#icon-chevron-right"></use></svg></button><button type="button" data-action="add-event"><span class="quick-icon"><svg><use href="#icon-calendar"></use></svg></span><span><strong>Событие</strong><small>Встречу или личное событие</small></span><svg><use href="#icon-chevron-right"></use></svg></button><button type="button" data-action="add-goal"><span class="quick-icon"><svg><use href="#icon-target"></use></svg></span><span><strong>Цель</strong><small>Результат и измеримый прогресс</small></span><svg><use href="#icon-chevron-right"></use></svg></button></div>
+  </dialog>
+
+  <dialog id="task-dialog" class="dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form">
+      <div class="dialog-header"><div><span class="section-kicker" id="task-dialog-kicker">НОВОЕ ДЕЛО</span><h2 id="task-dialog-title">Добавить задачу</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Название задачи</span><input id="task-title" name="title" maxlength="120" required placeholder="Например: подготовить презентацию" autocomplete="off"></label>
+      <div class="form-grid"><label class="field"><span>Дата</span><input id="task-date" name="date" type="date" required></label><label class="field"><span>Время <small>необязательно</small></span><input id="task-time" name="time" type="time"></label><label class="field"><span>Сфера</span><select id="task-category" name="category"><option value="business">Бизнес</option><option value="personal">Личное</option></select></label><label class="field"><span>Приоритет</span><select id="task-priority" name="priority"><option value="high">Высокий</option><option value="medium" selected>Средний</option><option value="low">Низкий</option></select></label></div>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit" id="task-submit">Добавить задачу</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="event-dialog" class="dialog" aria-labelledby="event-dialog-title">
+    <form id="event-form">
+      <div class="dialog-header"><div><span class="section-kicker" id="event-dialog-kicker">НОВОЕ СОБЫТИЕ</span><h2 id="event-dialog-title">Добавить в календарь</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Название события</span><input id="event-title" name="title" maxlength="120" required placeholder="Например: встреча с партнёром" autocomplete="off"></label>
+      <div class="form-grid"><label class="field"><span>Дата</span><input id="event-date" name="date" type="date" required></label><label class="field"><span>Место <small>необязательно</small></span><input id="event-location" name="location" maxlength="100" placeholder="Онлайн или адрес"></label><label class="field"><span>Начало</span><input id="event-start" name="start" type="time" required></label><label class="field"><span>Окончание</span><input id="event-end" name="end" type="time" required></label><label class="field full"><span>Сфера</span><select id="event-category" name="category"><option value="business">Бизнес</option><option value="personal">Личное</option></select></label></div>
+      <p class="form-error" id="event-form-error" hidden></p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit" id="event-submit">Добавить событие</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="goal-dialog" class="dialog" aria-labelledby="goal-dialog-title">
+    <form id="goal-form">
+      <div class="dialog-header"><div><span class="section-kicker">НОВАЯ ЦЕЛЬ</span><h2 id="goal-dialog-title">Чего вы хотите достичь?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Название цели</span><input id="goal-title" name="title" maxlength="120" required placeholder="Например: прочитать 12 книг" autocomplete="off"></label>
+      <div class="form-grid"><label class="field"><span>Желаемый результат</span><input id="goal-target" name="target" type="number" min="1" max="1000000" step="1" required placeholder="12"></label><label class="field"><span>Единица измерения</span><input id="goal-unit" name="unit" maxlength="20" required placeholder="книг"></label><label class="field"><span>Сфера</span><select id="goal-category" name="category"><option value="growth">Личный рост</option><option value="business">Бизнес</option><option value="health">Здоровье</option></select></label><label class="field"><span>Срок <small>необязательно</small></span><input id="goal-deadline" name="deadline" type="date"></label></div>
+      <p class="field-hint">Прогресс можно будет увеличивать кнопкой «Добавить шаг».</p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Создать цель</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="habit-dialog" class="dialog small-dialog" aria-labelledby="habit-dialog-title">
+    <form id="habit-form">
+      <div class="dialog-header"><div><span class="section-kicker">НОВАЯ ПРИВЫЧКА</span><h2 id="habit-dialog-title">Какой шаг закрепим?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Название</span><input id="habit-title" name="title" maxlength="60" required placeholder="Например: 10 минут растяжки" autocomplete="off"></label>
+      <label class="field full"><span>Значок <small>один эмодзи, необязательно</small></span><input id="habit-emoji" name="emoji" maxlength="8" placeholder="🌿" autocomplete="off"></label>
+      <p class="field-hint">Привычка появится в списке «Привычки на сегодня» и на главном экране.</p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Добавить привычку</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="notifications-dialog" class="dialog briefing-dialog" aria-labelledby="briefing-title">
+    <div class="dialog-header"><div><span class="section-kicker">АВТОМАТИЧЕСКАЯ СВОДКА · ДЕМО</span><h2 id="briefing-title">Ваш день</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+    <div id="notification-briefing" class="notification-briefing"></div>
+    <div class="dialog-actions"><button class="button ghost" type="button" data-action="open-settings">Настроить время</button><button class="button primary" type="button" data-action="ask-day-plan">Обсудить план</button></div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-dialog-title">
+    <form id="settings-form">
+      <div class="dialog-header"><div><span class="section-kicker">ВАШЕ ПРОСТРАНСТВО</span><h2 id="settings-dialog-title">Настройки</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Как к вам обращаться?</span><input id="profile-name" name="name" maxlength="40" placeholder="Ваше имя" autocomplete="name"></label>
+      <div class="form-grid"><label class="field"><span>Утренняя сводка</span><input id="morning-time" name="morning" type="time" required></label><label class="field"><span>Вечерний отчёт</span><input id="evening-time" name="evening" type="time" required></label></div>
+      <p class="field-hint">В прототипе время используется в сводке. Автоматическая доставка по расписанию появится после подключения серверной части.</p>
+      <div class="settings-section appearance-section"><div><h3>Внешний вид</h3><p>Четыре готовых оформления. Выбор сохраняется на этом устройстве.</p></div></div>
+      <div class="design-options" role="group" aria-label="Оформление">
+        <button class="design-choice" type="button" data-action="set-design" data-design="ritm" aria-pressed="true"><span class="design-swatch swatch-ritm"></span><span class="design-copy"><strong>Природа</strong><small>Зелёный и кремовый</small></span></button>
+        <button class="design-choice" type="button" data-action="set-design" data-design="sand" aria-pressed="false"><span class="design-swatch swatch-sand"></span><span class="design-copy"><strong>Тёплый песок</strong><small>Терракота и беж</small></span></button>
+        <button class="design-choice" type="button" data-action="set-design" data-design="lavender" aria-pressed="false"><span class="design-swatch swatch-lavender"></span><span class="design-copy"><strong>Лаванда</strong><small>Спокойный индиго</small></span></button>
+        <button class="design-choice" type="button" data-action="set-design" data-design="graphite" aria-pressed="false"><span class="design-swatch swatch-graphite"></span><span class="design-copy"><strong>Графит</strong><small>Тёмная, с лаймом</small></span></button>
+      </div>
+      <div class="settings-section"><div><h3>Уведомления браузера</h3><p id="notification-status">Проверяем поддержку…</p></div><button class="button secondary small" id="test-notification" type="button">Проверить</button></div>
+      <div class="settings-section"><div><h3>AI-помощник (локально)</h3><p id="ai-status">Проверка ещё не выполнялась.</p></div><button class="button secondary small" id="test-ai" type="button">Проверить</button></div>
+      <label class="field full"><span>Модель Ollama <small>можно ввести имя вручную</small></span><input id="ai-model" list="ai-model-options" placeholder="qwen2.5:3b" autocomplete="off" spellcheck="false"><datalist id="ai-model-options"></datalist></label>
+      <label class="ai-toggle"><input type="checkbox" id="ai-enabled"><span><strong>Использовать AI в чате</strong><small>Свободный текст обрабатывает модель на вашем компьютере. Ничего не уходит в интернет, ключи не нужны.</small></span></label>
+      <div class="settings-section"><div><h3>Установка приложения</h3><p id="install-status">Установка станет доступна после публикации по защищённому HTTPS-адресу.</p></div><button class="button secondary small" id="install-app" type="button">Установить</button></div>
+      <div class="settings-section"><div><h3>Резервная копия</h3><p>Скачайте задачи, события, цели и привычки в JSON-файл. В нём будут ваши личные данные.</p></div><div class="backup-actions"><button class="button secondary small" id="export-data" type="button"><svg><use href="#icon-download"></use></svg>Скачать</button><button class="button secondary small" id="import-data" type="button"><svg><use href="#icon-upload"></use></svg>Загрузить</button><input type="file" id="import-file" accept="application/json,.json" hidden></div></div>
+      <div class="settings-section"><div><h3>Синхронизация</h3><p id="sync-status">Выключена. Запустите server/ritm_server.py на компьютере.</p></div><button class="button secondary small" id="sync-check" type="button">Проверить</button></div>
+      <label class="field full"><span>Адрес сервера <small>например http://192.168.1.5:8081</small></span><input id="sync-url" placeholder="http://127.0.0.1:8081" autocomplete="off" spellcheck="false"></label>
+      <label class="field full"><span>Ключ доступа <small>необязательно; тот же, что у сервера</small></span><input id="sync-token" type="password" autocomplete="off" placeholder="оставьте пустым, если ключ не задан"></label>
+      <label class="ai-toggle"><input type="checkbox" id="sync-enabled"><span><strong>Отправлять изменения на сервер</strong><small>Задачи и события сохраняются на вашем компьютере и доступны другим устройствам в этой же сети. Интернет не используется.</small></span></label>
+      <div class="backup-actions"><button class="button secondary small" id="sync-now" type="button"><svg><use href="#icon-refresh"></use></svg>Синхронизировать</button></div>
+      <div class="settings-section"><div><h3>Напоминания при закрытом приложении</h3><p id="push-status">Проверяем поддержку…</p></div><button class="button secondary small" id="push-toggle" type="button">Включить</button></div>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog small-dialog" aria-labelledby="confirm-title">
+    <div class="dialog-header"><div><span class="section-kicker">ПОДТВЕРДИТЕ ДЕЙСТВИЕ</span><h2 id="confirm-title">Удалить запись?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+    <p class="confirm-text" id="confirm-text"></p>
+    <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button danger" id="confirm-ok" type="button" data-action="confirm-delete">Удалить</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><div class="noscript">Для работы прототипа включите JavaScript в браузере.</div></noscript>
+</body>
+</html>

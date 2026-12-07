@@ -1,0 +1,6 @@
+# Личные данные синхронизации не попадают в Git
+server/data/
+server/certs/
+dist/
+cert-log.txt
+server/tools/
