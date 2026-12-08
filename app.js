@@ -1747,6 +1747,58 @@
     refreshCloudStatus();
   }
 
+  async function cloudRecover(email) {
+    await cloudAuth('recover', { email });
+  }
+
+  async function saveNewPassword(password) {
+    const session = loadSession();
+    const config = cloudSettings();
+    if (!session || !session.access_token) throw new Error('ссылка устарела, запросите письмо заново');
+    if (!cloudBase() || !config.key) throw new Error('сначала укажите адрес и ключ проекта');
+    const response = await fetchWithTimeout(`${cloudBase()}/auth/v1/user`, {
+      method: 'PUT',
+      headers: {
+        apikey: config.key,
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ password })
+    }, 20000);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.msg || data.error_description || `HTTP ${response.status}`);
+    try {
+      const profile = await fetchWithTimeout(`${cloudBase()}/auth/v1/user`, {
+        headers: { apikey: config.key, Authorization: `Bearer ${session.access_token}` }
+      }, 15000);
+      if (profile.ok) {
+        const user = await profile.json();
+        saveSession({ ...session, user_id: user.id, email: user.email });
+      }
+    } catch (error) {
+      // Профиль не обязателен: пароль уже сохранён.
+    }
+  }
+
+  function handleRecoveryLink() {
+    const raw = location.hash.startsWith('#') ? location.hash.slice(1) : '';
+    if (!raw || !raw.includes('access_token')) return;
+    const params = new URLSearchParams(raw);
+    if (params.get('type') !== 'recovery') return;
+    const token = params.get('access_token');
+    if (!token) return;
+    saveSession({
+      access_token: token,
+      refresh_token: params.get('refresh_token') || '',
+      expires_at: Date.now() + 3600 * 1000,
+      user_id: null,
+      email: ''
+    });
+    history.replaceState(null, '', location.pathname + location.search);
+    openDialog('password-dialog');
+    setTimeout(() => $('#new-password').focus(), 150);
+  }
+
   async function ensureSession() {
     let session = loadSession();
     if (!session || !session.access_token) return null;
@@ -2721,6 +2773,43 @@
     showToast('Вы вышли из аккаунта. Данные остались на этом устройстве.');
   });
 
+  $('#cloud-forgot').addEventListener('click', async () => {
+    const email = cleanText($('#cloud-email').value, 200);
+    state.cloud = { url: cleanText($('#cloud-url').value, 300), key: cleanText($('#cloud-key').value, 300) };
+    const status = $('#cloud-status');
+    if (!email) {
+      status.textContent = 'Введите почту, на которую зарегистрирован аккаунт.';
+      return;
+    }
+    status.textContent = 'Отправляем письмо для сброса пароля…';
+    try {
+      await cloudRecover(email);
+      status.textContent = 'Письмо отправлено. Откройте ссылку из письма и задайте новый пароль.';
+      showToast('Проверьте почту.');
+    } catch (error) {
+      status.textContent = `Не удалось отправить письмо: ${error.message}`;
+    }
+  });
+
+  $('#password-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const password = $('#new-password').value;
+    if (password.length < 6) return;
+    const button = event.target.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await saveNewPassword(password);
+      $('#password-dialog').close();
+      $('#new-password').value = '';
+      refreshCloudStatus();
+      showToast('Пароль обновлён. Теперь входите с новым паролем.');
+    } catch (error) {
+      showToast(`Не удалось сохранить пароль: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('#cloud-check').addEventListener('click', async () => {
     state.cloud = { url: cleanText($('#cloud-url').value, 300), key: cleanText($('#cloud-key').value, 300) };
     const status = $('#cloud-status');
@@ -2786,6 +2875,7 @@
 
   applyTheme();
   renderAll();
+  handleRecoveryLink();
   setView(location.hash.slice(1) || 'today');
   startReminders();
   startSync();

@@ -24,8 +24,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ритм">
-  <link rel="stylesheet" href="styles.css?v=22">
-  <script src="app.js?v=22" defer></script>
+  <link rel="stylesheet" href="styles.css?v=23">
+  <script src="app.js?v=23" defer></script>
 </head>
 <body>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -319,11 +319,21 @@
         <button class="button primary small" id="cloud-signin" type="button">Войти</button>
         <button class="button secondary small" id="cloud-signup" type="button">Создать аккаунт</button>
         <button class="button ghost small" id="cloud-check" type="button">Проверить связь</button>
+        <button class="button ghost small" id="cloud-forgot" type="button">Забыли пароль?</button>
         <button class="button ghost small" id="cloud-signout" type="button">Выйти</button>
       </div>
       <p class="field-hint">Данные хранятся в вашем проекте Supabase и доступны только вашему аккаунту. Настройка — в README, раздел «Аккаунт».</p>
       <div class="settings-section"><div><h3>Напоминания при закрытом приложении</h3><p id="push-status">Проверяем поддержку…</p></div><button class="button secondary small" id="push-toggle" type="button">Включить</button></div>
       <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog" class="dialog small-dialog" aria-labelledby="password-title">
+    <form id="password-form">
+      <div class="dialog-header"><div><span class="section-kicker">НОВЫЙ ПАРОЛЬ</span><h2 id="password-title">Придумайте новый пароль</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <label class="field full"><span>Пароль <small>не менее 6 символов</small></span><input id="new-password" type="password" minlength="6" required autocomplete="new-password" placeholder="новый пароль"></label>
+      <p class="field-hint">После сохранения войдите с новой парой почта + пароль.</p>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Сохранить пароль</button></div>
     </form>
   </dialog>
 
