@@ -1716,18 +1716,30 @@
   }
 
   async function cloudSignUp(email, password) {
-    const data = await cloudAuth('signup', { email, password });
-    if (data.access_token) {
-      storeSession(data);
-      return { ok: true, session: true };
+    try {
+      const data = await cloudAuth('signup', { email, password });
+      if (data.access_token) {
+        storeSession(data);
+        return { ok: true, session: true };
+      }
+      return { ok: true, confirm: true };
+    } catch (error) {
+      const status = $('#cloud-status');
+      if (status) status.textContent = `Ошибка регистрации: ${error.message}`;
+      throw error;
     }
-    return { ok: true, confirm: true };
   }
 
   async function cloudSignIn(email, password) {
-    const data = await cloudAuth('token?grant_type=password', { email, password });
-    storeSession(data);
-    return { ok: true };
+    try {
+      const data = await cloudAuth('token?grant_type=password', { email, password });
+      storeSession(data);
+      return { ok: true };
+    } catch (error) {
+      const status = $('#cloud-status');
+      if (status) status.textContent = `Ошибка входа: ${error.message}`;
+      throw error;
+    }
   }
 
   function cloudSignOut() {
@@ -2707,6 +2719,26 @@
   $('#cloud-signout').addEventListener('click', () => {
     cloudSignOut();
     showToast('Вы вышли из аккаунта. Данные остались на этом устройстве.');
+  });
+
+  $('#cloud-check').addEventListener('click', async () => {
+    state.cloud = { url: cleanText($('#cloud-url').value, 300), key: cleanText($('#cloud-key').value, 300) };
+    const status = $('#cloud-status');
+    if (!cloudBase() || !cloudSettings().key) {
+      status.textContent = 'Сначала вставьте адрес проекта и ключ.';
+      return;
+    }
+    status.textContent = 'Проверяем связь с Supabase…';
+    try {
+      const response = await fetchWithTimeout(`${cloudBase()}/auth/v1/settings`, {
+        headers: { apikey: cloudSettings().key }
+      }, 12000);
+      if (response.ok) status.textContent = 'Связь есть, ключ принят. Можно входить.';
+      else if (response.status === 401) status.textContent = 'Supabase ответил 401: ключ не подходит. Скопируйте ключ заново.';
+      else status.textContent = `Supabase ответил кодом ${response.status}.`;
+    } catch (error) {
+      status.textContent = `Телефон не может подключиться к Supabase: ${error.message}`;
+    }
   });
 
   $('#cloud-sync').addEventListener('click', async () => {
