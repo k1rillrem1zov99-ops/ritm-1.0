@@ -24,8 +24,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ритм">
-  <link rel="stylesheet" href="styles.css?v=18">
-  <script src="app.js?v=18" defer></script>
+  <link rel="stylesheet" href="styles.css?v=21">
+  <script src="app.js?v=21" defer></script>
 </head>
 <body>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -260,11 +260,11 @@
 
   <dialog id="goal-dialog" class="dialog" aria-labelledby="goal-dialog-title">
     <form id="goal-form">
-      <div class="dialog-header"><div><span class="section-kicker">НОВАЯ ЦЕЛЬ</span><h2 id="goal-dialog-title">Чего вы хотите достичь?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
+      <div class="dialog-header"><div><span class="section-kicker" id="goal-dialog-kicker">НОВАЯ ЦЕЛЬ</span><h2 id="goal-dialog-title">Чего вы хотите достичь?</h2></div><button class="small-icon-button" type="button" data-close-dialog aria-label="Закрыть"><svg><use href="#icon-close"></use></svg></button></div>
       <label class="field full"><span>Название цели</span><input id="goal-title" name="title" maxlength="120" required placeholder="Например: прочитать 12 книг" autocomplete="off"></label>
       <div class="form-grid"><label class="field"><span>Желаемый результат</span><input id="goal-target" name="target" type="number" min="1" max="1000000" step="1" required placeholder="12"></label><label class="field"><span>Единица измерения</span><input id="goal-unit" name="unit" maxlength="20" required placeholder="книг"></label><label class="field"><span>Сфера</span><select id="goal-category" name="category"><option value="growth">Личный рост</option><option value="business">Бизнес</option><option value="health">Здоровье</option></select></label><label class="field"><span>Срок <small>необязательно</small></span><input id="goal-deadline" name="deadline" type="date"></label></div>
       <p class="field-hint">Прогресс можно будет увеличивать кнопкой «Добавить шаг».</p>
-      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Создать цель</button></div>
+      <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit" id="goal-submit">Создать цель</button></div>
     </form>
   </dialog>
 
@@ -308,6 +308,19 @@
       <label class="field full"><span>Ключ доступа <small>необязательно; тот же, что у сервера</small></span><input id="sync-token" type="password" autocomplete="off" placeholder="оставьте пустым, если ключ не задан"></label>
       <label class="ai-toggle"><input type="checkbox" id="sync-enabled"><span><strong>Отправлять изменения на сервер</strong><small>Задачи и события сохраняются на вашем компьютере и доступны другим устройствам в этой же сети. Интернет не используется.</small></span></label>
       <div class="backup-actions"><button class="button secondary small" id="sync-now" type="button"><svg><use href="#icon-refresh"></use></svg>Синхронизировать</button></div>
+      <div class="settings-section"><div><h3>Аккаунт и облако</h3><p id="cloud-status">Не подключён.</p></div><button class="button secondary small" id="cloud-sync" type="button"><svg><use href="#icon-refresh"></use></svg>Синхронизировать</button></div>
+      <div class="form-grid">
+        <label class="field"><span>Адрес проекта</span><input id="cloud-url" placeholder="https://xxxx.supabase.co" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Публичный ключ</span><input id="cloud-key" placeholder="anon public" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Почта</span><input id="cloud-email" type="email" placeholder="you@example.com" autocomplete="username"></label>
+        <label class="field"><span>Пароль</span><input id="cloud-password" type="password" placeholder="не менее 6 символов" autocomplete="current-password"></label>
+      </div>
+      <div class="backup-actions">
+        <button class="button primary small" id="cloud-signin" type="button">Войти</button>
+        <button class="button secondary small" id="cloud-signup" type="button">Создать аккаунт</button>
+        <button class="button ghost small" id="cloud-signout" type="button">Выйти</button>
+      </div>
+      <p class="field-hint">Данные хранятся в вашем проекте Supabase и доступны только вашему аккаунту. Настройка — в README, раздел «Аккаунт».</p>
       <div class="settings-section"><div><h3>Напоминания при закрытом приложении</h3><p id="push-status">Проверяем поддержку…</p></div><button class="button secondary small" id="push-toggle" type="button">Включить</button></div>
       <div class="dialog-actions"><button class="button ghost" type="button" data-close-dialog>Отмена</button><button class="button primary" type="submit">Сохранить</button></div>
     </form>

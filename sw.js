@@ -1,12 +1,12 @@
 /* Ритм — офлайн-кэш файлов прототипа.
    Личные данные остаются в localStorage. Наружу они не уходят: при включённом
    AI короткий контекст отправляется только локальной Ollama на 127.0.0.1. */
-const CACHE_NAME = 'ritm-assistant-v18';
+const CACHE_NAME = 'ritm-assistant-v21';
 const APP_FILES = [
   './',
   './index.html',
-  './styles.css?v=18',
-  './app.js?v=18',
+  './styles.css?v=21',
+  './app.js?v=21',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

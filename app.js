@@ -5,6 +5,7 @@
   'use strict';
 
   const STORAGE_KEY = 'ritm-assistant-state-v1';
+  const AUTH_KEY = 'ritm-cloud-session-v1';
   const VALID_VIEWS = ['today', 'calendar', 'tasks', 'goals', 'business', 'assistant'];
   const VIEW_META = {
     today: { eyebrow: 'МОЙ ДЕНЬ', title: 'Сегодня', subtitle: '' },
@@ -51,11 +52,14 @@
   let pendingAssistantAction = null;
   let editingTaskId = null;
   let editingEventId = null;
+  let editingGoalId = null;
   let pendingDelete = null;
   let pendingImport = null;
   let aiLookup = { tasks: [], events: [] };
   let syncTimer = null;
   let syncApplying = false;
+  let cloudTimer = null;
+  let pendingImportToast = null;
   let toastTimer = null;
   let storageWarningShown = false;
 
@@ -148,6 +152,7 @@
       ui: { bannerDismissed: false, theme: 'light', design: 'ritm', lastLight: 'ritm' },
       ai: { enabled: false, model: AI_DEFAULT_MODEL },
       sync: { url: 'http://127.0.0.1:8081', enabled: false },
+      cloud: { url: '', key: '' },
       updatedAt: new Date().toISOString(),
       tasks: [
         { id: 'demo-task-1', title: 'Подготовить повестку встречи с командой', date: today, time: '10:30', category: 'business', priority: 'high', done: false },
@@ -204,6 +209,7 @@
         },
         ai: { ...demo.ai, ...(saved.ai || {}) },
         sync: { ...demo.sync, ...(saved.sync || {}) },
+        cloud: { ...demo.cloud, ...(saved.cloud || {}) },
         updatedAt: typeof saved.updatedAt === 'string' ? saved.updatedAt : demo.updatedAt,
         tasks: Array.isArray(saved.tasks) ? saved.tasks : demo.tasks,
         events: Array.isArray(saved.events) ? saved.events : demo.events,
@@ -229,6 +235,7 @@
       }
     }
     scheduleSyncPush();
+    scheduleCloudPush();
   }
 
   function showToast(message) {
@@ -265,7 +272,8 @@
   }
 
   function rowActions(type, id, title) {
-    const noun = type === 'task' ? 'задачу' : 'событие';
+    const nouns = { task: 'задачу', event: 'событие', goal: 'цель' };
+    const noun = nouns[type] || 'запись';
     return `<div class="row-actions">
       <button class="row-action" type="button" data-action="edit-${type}" data-id="${escapeHTML(id)}" aria-label="Редактировать ${noun}: ${escapeHTML(title)}" title="Редактировать"><svg><use href="#icon-pencil"></use></svg></button>
       <button class="row-action danger" type="button" data-action="delete-${type}" data-id="${escapeHTML(id)}" aria-label="Удалить ${noun}: ${escapeHTML(title)}" title="Удалить"><svg><use href="#icon-trash"></use></svg></button>
@@ -537,7 +545,7 @@
       const progress = goalProgress(goal);
       const complete = progress >= 100;
       const category = GOAL_CATEGORY_LABELS[goal.category] || 'Личный рост';
-      return `<article class="goal-card ${escapeHTML(goal.category)}"><div class="goal-top"><span class="goal-icon"><svg><use href="#icon-target"></use></svg></span><span class="goal-category">${escapeHTML(category)}</span></div><h3>${escapeHTML(goal.title)}</h3><div class="goal-values"><strong>${escapeHTML(goal.current || 0)} <small>/ ${escapeHTML(goal.target)} ${escapeHTML(goal.unit)}</small></strong><span>${progress}%</span></div><div class="progress-track" aria-label="Прогресс цели ${progress}%"><div class="progress-fill" style="width:${progress}%"></div></div><p class="goal-deadline">${goal.deadline ? `Срок: ${escapeHTML(formatShortDate(goal.deadline))}` : 'Срок не ограничен'}</p>${complete ? '<div class="goal-complete"><svg><use href="#icon-check"></use></svg>Цель достигнута!</div>' : `<button class="button secondary small" type="button" data-action="goal-progress" data-id="${escapeHTML(goal.id)}"><svg><use href="#icon-plus"></use></svg>Добавить шаг</button>`}</article>`;
+      return `<article class="goal-card ${escapeHTML(goal.category)}"><div class="goal-top"><span class="goal-icon"><svg><use href="#icon-target"></use></svg></span><span class="goal-category">${escapeHTML(category)}</span>${rowActions('goal', goal.id, goal.title)}</div><h3>${escapeHTML(goal.title)}</h3><div class="goal-values"><strong>${escapeHTML(goal.current || 0)} <small>/ ${escapeHTML(goal.target)} ${escapeHTML(goal.unit)}</small></strong><span>${progress}%</span></div><div class="progress-track" aria-label="Прогресс цели ${progress}%"><div class="progress-fill" style="width:${progress}%"></div></div><p class="goal-deadline">${goal.deadline ? `Срок: ${escapeHTML(formatShortDate(goal.deadline))}` : 'Срок не ограничен'}</p>${complete ? '<div class="goal-complete"><svg><use href="#icon-check"></use></svg>Цель достигнута!</div>' : `<button class="button secondary small" type="button" data-action="goal-progress" data-id="${escapeHTML(goal.id)}"><svg><use href="#icon-plus"></use></svg>Добавить шаг</button>`}</article>`;
     }).join('') : emptyState('target', 'Добавьте первую цель', 'Сформулируйте измеримый результат, чтобы видеть движение вперёд.');
 
     $('#all-habits').innerHTML = state.habits.length ? state.habits.map(habit => {
@@ -1386,19 +1394,13 @@
   }
 
   function requestDelete(type, id) {
-    const item = type === 'task'
-      ? state.tasks.find(task => task.id === id)
-      : type === 'event'
-        ? state.events.find(event => event.id === id)
-        : state.habits.find(habit => habit.id === id);
+    const sources = { task: state.tasks, event: state.events, goal: state.goals, habit: state.habits };
+    const titles = { task: 'Удалить задачу?', event: 'Удалить событие?', goal: 'Удалить цель?', habit: 'Удалить привычку?' };
+    const item = (sources[type] || []).find(entry => entry.id === id);
     if (!item) return;
     pendingImport = null;
     pendingDelete = { type, id };
-    $('#confirm-title').textContent = type === 'task'
-      ? 'Удалить задачу?'
-      : type === 'event'
-        ? 'Удалить событие?'
-        : 'Удалить привычку?';
+    $('#confirm-title').textContent = titles[type] || 'Удалить запись?';
     $('#confirm-text').textContent = `Запись «${item.title}» будет удалена с этого устройства. Отменить это действие нельзя.`;
     $('#confirm-ok').textContent = 'Удалить';
     openDialog('confirm-dialog');
@@ -1410,6 +1412,8 @@
       state.tasks = state.tasks.filter(task => task.id !== pendingDelete.id);
     } else if (pendingDelete.type === 'event') {
       state.events = state.events.filter(event => event.id !== pendingDelete.id);
+    } else if (pendingDelete.type === 'goal') {
+      state.goals = state.goals.filter(goal => goal.id !== pendingDelete.id);
     } else {
       state.habits = state.habits.filter(habit => habit.id !== pendingDelete.id);
     }
@@ -1421,7 +1425,26 @@
   }
 
   function openGoalDialog() {
+    editingGoalId = null;
     $('#goal-form').reset();
+    $('#goal-dialog-kicker').textContent = 'НОВАЯ ЦЕЛЬ';
+    $('#goal-dialog-title').textContent = 'Чего вы хотите достичь?';
+    $('#goal-submit').textContent = 'Создать цель';
+    openDialog('goal-dialog');
+    setTimeout(() => $('#goal-title').focus(), 50);
+  }
+
+  function openGoalEditor(goal) {
+    editingGoalId = goal.id;
+    $('#goal-form').reset();
+    $('#goal-title').value = goal.title;
+    $('#goal-target').value = goal.target;
+    $('#goal-unit').value = goal.unit;
+    $('#goal-category').value = goal.category;
+    $('#goal-deadline').value = goal.deadline || '';
+    $('#goal-dialog-kicker').textContent = 'ИЗМЕНЕНИЕ ЦЕЛИ';
+    $('#goal-dialog-title').textContent = 'Редактировать цель';
+    $('#goal-submit').textContent = 'Сохранить';
     openDialog('goal-dialog');
     setTimeout(() => $('#goal-title').focus(), 50);
   }
@@ -1583,6 +1606,7 @@
       }
       pendingDelete = null;
       pendingImport = remote;
+      pendingImportToast = 'Данные загружены с сервера.';
       $('#confirm-title').textContent = 'Загрузить данные с сервера?';
       $('#confirm-text').textContent = `Копия на сервере новее вашей (${formatSyncTime(remoteTime)}). Задачи, события, цели и привычки будут заменены.`;
       $('#confirm-ok').textContent = 'Загрузить';
@@ -1610,12 +1634,11 @@
       if (syncBaseUrl() !== location.origin) return;
       try {
         const response = await fetchWithTimeout(`${syncBaseUrl()}/api/health`, {}, 3000);
-        if (response.ok) {
-          sync.enabled = true;
-          syncApplying = true;
-          saveState();
-          syncApplying = false;
-        }
+        if (!response.ok) return;
+        sync.enabled = true;
+        syncApplying = true;
+        saveState();
+        syncApplying = false;
       } catch (error) {
         return;
       }
@@ -1630,6 +1653,209 @@
     if (!registration) return;
     const target = registration.active || navigator.serviceWorker.controller;
     if (target) target.postMessage({ type: 'sync-url', url: syncBaseUrl() });
+  }
+
+  // --- Аккаунт и облако (Supabase) ---
+  function cloudSettings() {
+    if (!state.cloud || typeof state.cloud !== 'object') state.cloud = { url: '', key: '' };
+    if (typeof state.cloud.url !== 'string') state.cloud.url = '';
+    if (typeof state.cloud.key !== 'string') state.cloud.key = '';
+    return state.cloud;
+  }
+
+  function cloudBase() {
+    return String(cloudSettings().url || '').trim().replace(/\/+$/, '');
+  }
+
+  function loadSession() {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function saveSession(session) {
+    if (session) localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    else localStorage.removeItem(AUTH_KEY);
+  }
+
+  function cloudStatusText() {
+    const config = cloudSettings();
+    const session = loadSession();
+    if (!config.url || !config.key) return 'Укажите адрес проекта и публичный ключ Supabase.';
+    if (!session) return 'Вход не выполнен. Данные остаются на этом устройстве.';
+    return `Вы вошли как ${session.email || 'аккаунт'}. Изменения уходят в облако.`;
+  }
+
+  async function cloudAuth(path, body) {
+    const config = cloudSettings();
+    if (!cloudBase() || !config.key) throw new Error('Сначала укажите адрес проекта и ключ Supabase.');
+    const response = await fetchWithTimeout(`${cloudBase()}/auth/v1/${path}`, {
+      method: 'POST',
+      headers: { apikey: config.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }, 20000);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error_description || data.msg || data.message || `HTTP ${response.status}`);
+    }
+    return data;
+  }
+
+  function storeSession(data) {
+    const session = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+      user_id: data.user ? data.user.id : null,
+      email: data.user ? data.user.email : ''
+    };
+    saveSession(session);
+    return session;
+  }
+
+  async function cloudSignUp(email, password) {
+    const data = await cloudAuth('signup', { email, password });
+    if (data.access_token) {
+      storeSession(data);
+      return { ok: true, session: true };
+    }
+    return { ok: true, confirm: true };
+  }
+
+  async function cloudSignIn(email, password) {
+    const data = await cloudAuth('token?grant_type=password', { email, password });
+    storeSession(data);
+    return { ok: true };
+  }
+
+  function cloudSignOut() {
+    saveSession(null);
+    refreshCloudStatus();
+  }
+
+  async function ensureSession() {
+    let session = loadSession();
+    if (!session || !session.access_token) return null;
+    if (session.expires_at && Date.now() > session.expires_at - 60000 && session.refresh_token) {
+      try {
+        const data = await cloudAuth('token?grant_type=refresh_token', { refresh_token: session.refresh_token });
+        session = storeSession(data);
+      } catch (error) {
+        saveSession(null);
+        return null;
+      }
+    }
+    return session;
+  }
+
+  async function cloudHeaders() {
+    const session = await ensureSession();
+    if (!session) throw new Error('Нужно войти в аккаунт.');
+    return {
+      url: cloudBase(),
+      session,
+      headers: {
+        apikey: cloudSettings().key,
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json'
+      }
+    };
+  }
+
+  async function cloudPull(manual = false, autoApply = false) {
+    const status = $('#cloud-status');
+    if (status) status.textContent = 'Сверяем данные с аккаунтом…';
+    try {
+      const { url, headers, session } = await cloudHeaders();
+      const response = await fetchWithTimeout(
+        `${url}/rest/v1/ritm_state?select=state&user_id=eq.${session.user_id}`,
+        { headers, cache: 'no-store' },
+        15000
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const rows = await response.json();
+      if (!Array.isArray(rows) || !rows.length) {
+        await cloudPush(manual);
+        return { ok: true, empty: true };
+      }
+      const remote = rows[0].state;
+      if (!remote || remote.version !== 1) throw new Error('Неизвестный формат данных');
+      if (autoApply && freshState) {
+        applyStateData(remote);
+        showToast('Данные загружены из аккаунта.');
+        return { ok: true, applied: true };
+      }
+      const localTime = String(state.updatedAt || '');
+      const remoteTime = String(remote.updatedAt || '');
+      if (remoteTime <= localTime) {
+        if (manual) await cloudPush(true);
+        return { ok: true, same: true };
+      }
+      if (!manual) {
+        showToast('В аккаунте есть более новые данные. Нажмите «Синхронизировать» в настройках.');
+        return { ok: true, newer: true };
+      }
+      pendingDelete = null;
+      pendingImport = remote;
+      pendingImportToast = 'Данные загружены из аккаунта.';
+      $('#confirm-title').textContent = 'Загрузить данные из аккаунта?';
+      $('#confirm-text').textContent = `В аккаунте копия новее вашей (${formatSyncTime(remoteTime)}). Задачи, события, цели и привычки будут заменены.`;
+      $('#confirm-ok').textContent = 'Загрузить';
+      openDialog('confirm-dialog');
+      return { ok: true, newer: true, asked: true };
+    } catch (error) {
+      console.warn('Облако недоступно:', error && error.message);
+      if (status) status.textContent = `Облако: ${error.message}`;
+      if (manual) showToast(`Не удалось синхронизировать: ${error.message}`);
+      return { ok: false, error };
+    } finally {
+      if (status && !pendingImport) status.textContent = cloudStatusText();
+    }
+  }
+
+  async function cloudPush(manual = false) {
+    try {
+      const { url, headers, session } = await cloudHeaders();
+      const body = JSON.stringify([{ user_id: session.user_id, state, updated_at: new Date().toISOString() }]);
+      const response = await fetchWithTimeout(`${url}/rest/v1/ritm_state?on_conflict=user_id`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body
+      }, 20000);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (manual) showToast('Данные сохранены в аккаунте.');
+      return { ok: true };
+    } catch (error) {
+      console.warn('Сохранение в облако не удалось:', error && error.message);
+      if (manual) showToast(`Не удалось сохранить: ${error.message}`);
+      return { ok: false, error };
+    }
+  }
+
+  function scheduleCloudPush() {
+    if (syncApplying) return;
+    if (!loadSession()) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => { cloudPush(false); }, 2000);
+  }
+
+  async function startCloud() {
+    if (!loadSession() || !cloudBase()) return;
+    await cloudPull(false, true);
+    refreshCloudStatus();
+  }
+
+  function refreshCloudStatus() {
+    const status = $('#cloud-status');
+    if (!status) return;
+    status.textContent = cloudStatusText();
+    const session = loadSession();
+    const signout = $('#cloud-signout');
+    if (signout) signout.hidden = !session;
+    const sync = $('#cloud-sync');
+    if (sync) sync.hidden = !session;
   }
 
   function pushSupported() {
@@ -1744,6 +1970,10 @@
     $('#sync-token').value = sync.token || '';
     $('#sync-enabled').checked = sync.enabled;
     $('#sync-status').textContent = syncStatusText();
+    const cloud = cloudSettings();
+    $('#cloud-url').value = cloud.url || '';
+    $('#cloud-key').value = cloud.key || '';
+    refreshCloudStatus();
     updateInstallStatus();
     openDialog('settings-dialog');
     refreshPushStatus();
@@ -1990,6 +2220,7 @@
       }
       pendingDelete = null;
       pendingImport = result.data;
+      pendingImportToast = 'Данные восстановлены из резервной копии.';
       const { counts } = result;
       $('#confirm-title').textContent = 'Заменить данные?';
       $('#confirm-text').textContent = `В копии: задач — ${counts.tasks}, событий — ${counts.events}, целей — ${counts.goals}, привычек — ${counts.habits}. Текущие записи на этом устройстве будут заменены.`;
@@ -2030,11 +2261,13 @@
 
   function applyImport() {
     const data = pendingImport;
+    const toast = pendingImportToast;
     pendingImport = null;
+    pendingImportToast = null;
     if (!data) return;
     $('#confirm-dialog').close();
     applyStateData(data);
-    showToast('Данные восстановлены из резервной копии.');
+    showToast(toast || 'Данные восстановлены из резервной копии.');
   }
 
   document.addEventListener('click', event => {
@@ -2081,7 +2314,13 @@
     }
     if (action === 'delete-task') { requestDelete('task', id); return; }
     if (action === 'delete-event') { requestDelete('event', id); return; }
+    if (action === 'delete-goal') { requestDelete('goal', id); return; }
     if (action === 'delete-habit') { requestDelete('habit', id); return; }
+    if (action === 'edit-goal') {
+      const goal = state.goals.find(item => item.id === id);
+      if (goal) openGoalEditor(goal);
+      return;
+    }
     if (action === 'confirm-delete') {
       if (pendingImport) applyImport();
       else confirmDelete();
@@ -2250,16 +2489,24 @@
     const target = Number($('#goal-target').value);
     const unit = cleanText($('#goal-unit').value, 20);
     if (!title || !unit || !Number.isFinite(target) || target < 1) return;
-    state.goals.push({
-      id: uid('goal'),
+    const fields = {
       title,
       target: Math.round(target),
-      current: 0,
       unit,
-      step: 1,
       category: $('#goal-category').value,
       deadline: $('#goal-deadline').value
-    });
+    };
+    if (editingGoalId) {
+      const goal = state.goals.find(item => item.id === editingGoalId);
+      if (goal) Object.assign(goal, fields);
+      editingGoalId = null;
+      saveState();
+      $('#goal-dialog').close();
+      renderAll();
+      showToast('Цель сохранена.');
+      return;
+    }
+    state.goals.push({ id: uid('goal'), ...fields, current: 0, step: 1 });
     saveState();
     $('#goal-dialog').close();
     renderAll();
@@ -2296,6 +2543,10 @@
       url: cleanText($('#sync-url').value, 200) || 'http://127.0.0.1:8081',
       token: cleanText($('#sync-token').value, 120),
       enabled: $('#sync-enabled').checked
+    };
+    state.cloud = {
+      url: cleanText($('#cloud-url').value, 300),
+      key: cleanText($('#cloud-key').value, 300)
     };
     saveState();
     $('#settings-dialog').close();
@@ -2408,6 +2659,66 @@
       button.disabled = false;
     }
   });
+  $('#cloud-signin').addEventListener('click', async () => {
+    const email = cleanText($('#cloud-email').value, 200);
+    const password = $('#cloud-password').value;
+    if (!email || !password) { showToast('Введите почту и пароль.'); return; }
+    state.cloud = { url: cleanText($('#cloud-url').value, 300), key: cleanText($('#cloud-key').value, 300) };
+    const button = $('#cloud-signin');
+    button.disabled = true;
+    try {
+      await cloudSignIn(email, password);
+      $('#cloud-password').value = '';
+      refreshCloudStatus();
+      showToast('Вход выполнен. Синхронизирую…');
+      await cloudPull(false, true);
+    } catch (error) {
+      showToast(`Не удалось войти: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#cloud-signup').addEventListener('click', async () => {
+    const email = cleanText($('#cloud-email').value, 200);
+    const password = $('#cloud-password').value;
+    if (!email || !password) { showToast('Введите почту и пароль.'); return; }
+    if (password.length < 6) { showToast('Пароль должен быть не короче 6 символов.'); return; }
+    state.cloud = { url: cleanText($('#cloud-url').value, 300), key: cleanText($('#cloud-key').value, 300) };
+    const button = $('#cloud-signup');
+    button.disabled = true;
+    try {
+      const result = await cloudSignUp(email, password);
+      refreshCloudStatus();
+      if (result.confirm) {
+        showToast('Аккаунт создан. Подтвердите почту и нажмите «Войти».');
+      } else {
+        $('#cloud-password').value = '';
+        showToast('Аккаунт создан, вы вошли.');
+        await cloudPull(false, true);
+      }
+    } catch (error) {
+      showToast(`Не удалось создать аккаунт: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#cloud-signout').addEventListener('click', () => {
+    cloudSignOut();
+    showToast('Вы вышли из аккаунта. Данные остались на этом устройстве.');
+  });
+
+  $('#cloud-sync').addEventListener('click', async () => {
+    const button = $('#cloud-sync');
+    button.disabled = true;
+    try {
+      await cloudPull(true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   $('#push-toggle').addEventListener('click', async () => {
     const button = $('#push-toggle');
     button.disabled = true;
@@ -2446,6 +2757,7 @@
   setView(location.hash.slice(1) || 'today');
   startReminders();
   startSync();
+  startCloud();
   tellServiceWorkerSyncUrl();
   setupVoiceInput();
 })();

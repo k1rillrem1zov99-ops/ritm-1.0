@@ -330,7 +330,8 @@ select { min-height: 40px; padding: 7px 31px 7px 11px; color: #52615a; font-size
 .goal-card.health::after { background: var(--orange-soft); }
 .goal-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
 .goal-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--green-50); color: var(--green-700); }
-.goal-category { color: var(--muted); font-size: 10px; }
+.goal-category { color: var(--muted); font-size: 10px; margin-right: auto; }
+.goal-top .row-actions { margin-left: 0; }
 .goal-card h3 { min-height: 39px; margin-bottom: 16px; font-size: 16px; overflow-wrap: anywhere; }
 .goal-values { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .goal-values strong { font-size: 22px; letter-spacing: -.04em; }
